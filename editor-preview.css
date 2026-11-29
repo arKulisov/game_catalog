@@ -20,12 +20,7 @@
 }
 
 .active__element {
-  background: 
-  repeating-linear-gradient(to right, var(--dash-color) 0 10px, transparent 10px 15px) top,
-    repeating-linear-gradient(to right, var(--dash-color) 0 10px, transparent 10px 15px) bottom,
-    repeating-linear-gradient(to bottom, var(--dash-color) 0 10px, transparent 10px 15px) left,
-    repeating-linear-gradient(to bottom, var(--dash-color) 0 10px, transparent 10px 15px) right;
-
-  background-size: 100% 2px, 100% 2px, 2px 100%, 2px 100%;
-  background-repeat: no-repeat;
+  border: 1px dashed #c0c0c0;
+  border-radius: 8px;
+  background: #fafafa;
 }

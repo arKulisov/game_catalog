@@ -21,9 +21,6 @@ const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
       minHeight: "300px",
       padding: "16px",
       boxSizing: "border-box",
-      border: "1px dashed #c0c0c0",
-      borderRadius: "8px",
-      background: "#fafafa",
     },
   },
   text: {
@@ -45,8 +42,6 @@ const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
       height: "150px",
       boxSizing: "border-box",
       border: "1px dashed #c0c0c0",
-      borderRadius: "8px",
-      background: "#f0f0f0",
       objectFit: "cover",
     },
   },
@@ -59,9 +54,6 @@ const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
       minWidth: "120px",
       minHeight: "40px",
       boxSizing: "border-box",
-      border: "none",
-      borderRadius: "6px",
-      background: "#3b82f6",
       color: "#ffffff",
       fontFamily: "sans-serif",
       fontSize: "14px",
@@ -305,7 +297,11 @@ document.addEventListener("pointerup", (e: PointerEvent) => {
   if (preview) {
     preview.style.pointerEvents = "auto"
 
-  }
+  };
+  const widget = document.querySelector('.not-active');
+  widgetShadow.classList.remove("widget__shadow", "is-active");
+  widget?.classList.remove("not-active");
+  widget?.classList.add("is-active");
   draggable = false;
 });
 
