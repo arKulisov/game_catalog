@@ -1,50 +1,50 @@
 const defaultStyles = {
-    container: {
-        base: {
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            width: "100%",
-            minHeight: "300px",
-            padding: "16px",
-            boxSizing: "border-box",
+    "container": {
+        "base": {
+            "display": "flex",
+            "flex-direction": "column",
+            "gap": "8px",
+            "width": "100%",
+            "min-height": "900px",
+            "padding": "16px",
+            "box-sizing": "border-box",
         },
     },
-    text: {
-        base: {
-            display: "block",
-            margin: "0",
-            padding: "8px",
-            minHeight: "24px",
-            boxSizing: "border-box",
-            fontFamily: "sans-serif",
-            fontSize: "16px",
-            lineHeight: "1.4",
+    "text": {
+        "base": {
+            "display": "block",
+            "margin": "0",
+            "padding": "8px",
+            "min-height": "24px",
+            "box-sizing": "border-box",
+            "font-family": "sans-serif",
+            "font-size": "16px",
+            "line-height": "1.4",
         },
     },
-    img: {
-        base: {
-            display: "block",
-            width: "200px",
-            height: "150px",
-            boxSizing: "border-box",
-            border: "1px dashed #c0c0c0",
-            objectFit: "cover",
+    "img": {
+        "base": {
+            "display": "block",
+            "width": "200px",
+            "height": "150px",
+            "box-sizing": "border-box",
+            "border": "1px dashed #c0c0c0",
+            "object-fit": "cover",
         },
     },
-    button: {
-        base: {
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "10px 20px",
-            minWidth: "120px",
-            minHeight: "40px",
-            boxSizing: "border-box",
-            color: "#ffffff",
-            fontFamily: "sans-serif",
-            fontSize: "14px",
-            cursor: "pointer",
+    "button": {
+        "base": {
+            "display": "inline-flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "padding": "10px 20px",
+            "min-width": "120px",
+            "min-height": "40px",
+            "box-sizing": "border-box",
+            "color": "#ffffff",
+            "font-family": "sans-serif",
+            "font-size": "14px",
+            "cursor": "pointer",
         },
     },
 };
@@ -76,6 +76,19 @@ function renderNode(id, parent) {
     const elementId = crypto.randomUUID();
     element.dataset.id = elementId;
     element.classList.add(id, `${id}__${elementId}`, "element");
+    if (node.canHaveChildren) {
+        const addButton = element.ownerDocument.createElement("button");
+        addButton.type = "button";
+        addButton.classList.add("editor-add");
+        addButton.dataset.editorUi = "true";
+        addButton.setAttribute("aria-label", "Добавить элемент");
+        addButton.textContent = "+";
+        const label = element.ownerDocument.createElement("span");
+        label.classList.add("editor-widget-label");
+        label.dataset.editorUi = "true";
+        label.textContent = node.label;
+        element.append(addButton, label);
+    }
     if (parent) {
         parent.appendChild(element);
     }
@@ -151,6 +164,9 @@ preview?.addEventListener("load", () => {
     doc = preview?.contentDocument;
     if (!doc)
         return;
+    const previewWindow = doc.defaultView;
+    if (!previewWindow)
+        return;
     placeholder = doc.querySelector(".editor__placeholder") ?? null;
     previewStyle = doc.head.querySelector('style');
     if (!placeholder)
@@ -158,11 +174,13 @@ preview?.addEventListener("load", () => {
     applyStyles();
     doc.addEventListener("pointerdown", (e) => {
         console.log('click');
-        if (!(e.target instanceof HTMLElement))
+        if (!(e.target instanceof previewWindow.HTMLElement))
+            return;
+        if (e.target.closest("[data-editor-ui]"))
             return;
         console.log(e.target);
-        const element = e.target.closest(".element") ?? null;
-        if (!element || !(element instanceof HTMLElement))
+        const element = e.target.closest(".element");
+        if (!(element instanceof previewWindow.HTMLElement))
             return;
         activateElement(element);
     });

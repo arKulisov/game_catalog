@@ -19,8 +19,63 @@
   --dash-color: black;
 }
 
-.active__element {
+.element.container {
+  --pad: 16px;
+  position: relative;
+  padding: var(--pad, 0px);
+}
+
+.container::before,
+.container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   border: 1px dashed #c0c0c0;
-  border-radius: 8px;
+  pointer-events: none;
+}
+
+.container::after {
+  inset: var(--pad);
+}
+
+.editor-add {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #888;
+  border-radius: 50%;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.editor-widget-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 2px 6px;
+  background: #888;
+  color: #fff;
+  font: 11px/1.4 sans-serif;
+  pointer-events: none;
+}
+
+.active__element {
+  outline: 1px dashed #c0c0c0;
   background: #fafafa;
+  position: relative;
+}
+
+.active__element:not(.container)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px dashed #c0c0c0;
 }
