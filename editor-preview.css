@@ -25,8 +25,8 @@
   padding: var(--pad, 0px);
 }
 
-.container::before,
-.container::after {
+.container.active__element::before,
+.container.active__element::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -35,7 +35,7 @@
   pointer-events: none;
 }
 
-.container::after {
+.container.active__element::after {
   inset: var(--pad);
 }
 

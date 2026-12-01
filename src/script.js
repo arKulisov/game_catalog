@@ -72,18 +72,18 @@ function applyStyles() {
 function renderNode(id, parent) {
     const node = widgets[id];
     const tag = node.tag || "div";
-    const element = document.createElement(tag);
+    const element = doc.createElement(tag);
     const elementId = crypto.randomUUID();
     element.dataset.id = elementId;
     element.classList.add(id, `${id}__${elementId}`, "element");
     if (node.canHaveChildren) {
-        const addButton = element.ownerDocument.createElement("button");
+        const addButton = doc.createElement("button");
         addButton.type = "button";
         addButton.classList.add("editor-add");
         addButton.dataset.editorUi = "true";
         addButton.setAttribute("aria-label", "Добавить элемент");
         addButton.textContent = "+";
-        const label = element.ownerDocument.createElement("span");
+        const label = doc.createElement("span");
         label.classList.add("editor-widget-label");
         label.dataset.editorUi = "true";
         label.textContent = node.label;
@@ -173,27 +173,34 @@ preview?.addEventListener("load", () => {
         return;
     applyStyles();
     doc.addEventListener("pointerdown", (e) => {
-        console.log('click');
         if (!(e.target instanceof previewWindow.HTMLElement))
             return;
         if (e.target.closest("[data-editor-ui]"))
             return;
-        console.log(e.target);
-        const element = e.target.closest(".element");
-        if (!(element instanceof previewWindow.HTMLElement))
+        const clickedElement = e.target.closest(".element");
+        const activeElement = doc.querySelector(".active__element");
+        if (clickedElement === activeElement)
             return;
-        activateElement(element);
+        if (activeElement)
+            deactivateElement(activeElement);
+        if (clickedElement)
+            activateElement(clickedElement);
     });
 });
 function activateElement(element) {
     element.classList.add("active__element");
+    console.log('activate', element);
+}
+function deactivateElement(element) {
+    element.classList.remove("active__element");
+    console.log('deactivate', element);
 }
 if (preview instanceof HTMLIFrameElement) {
     preview.srcdoc = `
   <!DOCTYPE html>
   <html>
     <head>
-      <link rel="stylesheet" href="../editor-preview.css">
+      <link rel="stylesheet" href="./editor-preview.css">
       <style>body { margin: 0; padding: 50px 250px}</style>
     </head>
     <body>
