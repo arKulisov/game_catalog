@@ -7,6 +7,7 @@
   --border: #2b3039;
   --border-subtle: #22262d;
   --border-bright: rgb(18, 122, 153);
+  --border-brighter: #edf0f4;
   --text: #eff1f5;
   --muted: #8e96a4;
   --muted-2: #59616c;
@@ -267,6 +268,7 @@ svg {
 }
 
 .widget {
+  background: var(--panel-raised);
   border: 1px solid;
   border-radius: 10px;
   width: 100%;
@@ -274,9 +276,11 @@ svg {
   -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
+  cursor:move;
 }
 
 .widget__shadow {
+  background: var(--shadow);
   border: 1px solid;
   border-radius: 10px;
   width: 100%;
@@ -290,7 +294,7 @@ svg {
 }
 
 .not-active {
-  border-color: var(--border-subtle);
+  border-color: var(--border-brighter);
 }
 
 #preview {

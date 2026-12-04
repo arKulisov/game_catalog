@@ -10,6 +10,7 @@ interface PageNode {
   styles: Partial<Record<Breakpoint, CSSProps>>;
   children: Array<PageNode>;
 }
+let page: HTMLElement | null = null;
 
 const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
   "container": {
@@ -85,6 +86,13 @@ function applyStyles() {
   })
 }
 
+function checkChildren(element: HTMLElement | null) {
+  if (!element) return;
+  const hasChildren = !!element.querySelector(":scope > :not(.editor-chrome)");
+  element.querySelectorAll<HTMLElement>(":scope > .editor-chrome").forEach(chrome => {
+    chrome.style.display = hasChildren ? "none" : "";
+  });
+}
 function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   const node = widgets[id as keyof typeof widgets];
   const tag = node.tag || "div";
@@ -92,30 +100,29 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
 
   const elementId = crypto.randomUUID();
   element.dataset.id = elementId;
+  element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
   element.classList.add(id, `${id}__${elementId}`, "element");
-
   if (node.canHaveChildren) {
     const addButton = doc!.createElement("button");
     addButton.type = "button";
-    addButton.classList.add("editor-add");
+    addButton.classList.add("editor-add", "editor-chrome");
     addButton.dataset.editorUi = "true";
     addButton.setAttribute("aria-label", "Добавить элемент");
     addButton.textContent = "+";
 
     const label = doc!.createElement("span");
-    label.classList.add("editor-widget-label");
+    label.classList.add("editor-widget-label", "editor-chrome");
     label.dataset.editorUi = "true";
     label.textContent = node.label;
 
     element.append(addButton, label);
   }
-
   if (parent) {
     parent.appendChild(element);
   } else {
-    doc?.body.appendChild(element);
+    page?.appendChild(element);
   }
-
+  checkChildren(parent);
   activateElement(element);
   placeholder?.remove();
   widgetShadow?.remove();
@@ -204,7 +211,7 @@ preview?.addEventListener("load", () => {
   placeholder = doc.querySelector<Element>(".editor__placeholder") ?? null;
   previewStyle = doc.head.querySelector('style');
   if (!placeholder) return;
-
+  page = doc.querySelector<HTMLElement>("#page");
   applyStyles();
   
 doc.addEventListener("pointerdown", (e: PointerEvent) => {
@@ -240,7 +247,9 @@ if (preview instanceof HTMLIFrameElement) {
       <style>body { margin: 0; padding: 50px 250px}</style>
     </head>
     <body>
-    <div class="editor__placeholder"></div>
+    <main id="page" class="container data.can-have-children='true'">
+      <div class="editor__placeholder"></div>
+    </main>
     </body>
   </html>
 `;
@@ -322,10 +331,16 @@ document.addEventListener("pointerup", (e: PointerEvent) => {
   if (!id) return;
   if (!(id in widgets)) return;
 
-  renderNode(id as NodeType, null);
+  const rect = preview!.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const el = doc!.elementFromPoint(x, y);
+  if (!el) return;  
+  const parent = el.closest<HTMLElement>("[data-can-have-children='true']");
+
+  renderNode(id as NodeType, parent);
   if (preview) {
     preview.style.pointerEvents = "auto"
-
   };
   const widget = document.querySelector('.not-active');
   widgetShadow.classList.remove("widget__shadow", "is-active");

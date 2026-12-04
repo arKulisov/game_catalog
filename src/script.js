@@ -1,3 +1,4 @@
+let page = null;
 const defaultStyles = {
     "container": {
         "base": {
@@ -69,22 +70,31 @@ function applyStyles() {
         });
     });
 }
+function checkChildren(element) {
+    if (!element)
+        return;
+    const hasChildren = !!element.querySelector(":scope > :not(.editor-chrome)");
+    element.querySelectorAll(":scope > .editor-chrome").forEach(chrome => {
+        chrome.style.display = hasChildren ? "none" : "";
+    });
+}
 function renderNode(id, parent) {
     const node = widgets[id];
     const tag = node.tag || "div";
     const element = doc.createElement(tag);
     const elementId = crypto.randomUUID();
     element.dataset.id = elementId;
+    element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
     element.classList.add(id, `${id}__${elementId}`, "element");
     if (node.canHaveChildren) {
         const addButton = doc.createElement("button");
         addButton.type = "button";
-        addButton.classList.add("editor-add");
+        addButton.classList.add("editor-add", "editor-chrome");
         addButton.dataset.editorUi = "true";
         addButton.setAttribute("aria-label", "Добавить элемент");
         addButton.textContent = "+";
         const label = doc.createElement("span");
-        label.classList.add("editor-widget-label");
+        label.classList.add("editor-widget-label", "editor-chrome");
         label.dataset.editorUi = "true";
         label.textContent = node.label;
         element.append(addButton, label);
@@ -93,8 +103,9 @@ function renderNode(id, parent) {
         parent.appendChild(element);
     }
     else {
-        doc?.body.appendChild(element);
+        page?.appendChild(element);
     }
+    checkChildren(parent);
     activateElement(element);
     placeholder?.remove();
     widgetShadow?.remove();
@@ -171,6 +182,7 @@ preview?.addEventListener("load", () => {
     previewStyle = doc.head.querySelector('style');
     if (!placeholder)
         return;
+    page = doc.querySelector("#page");
     applyStyles();
     doc.addEventListener("pointerdown", (e) => {
         if (!(e.target instanceof previewWindow.HTMLElement))
@@ -204,7 +216,9 @@ if (preview instanceof HTMLIFrameElement) {
       <style>body { margin: 0; padding: 50px 250px}</style>
     </head>
     <body>
-    <div class="editor__placeholder"></div>
+    <main id="page" class="container data.can-have-children='true'">
+      <div class="editor__placeholder"></div>
+    </main>
     </body>
   </html>
 `;
@@ -285,7 +299,14 @@ document.addEventListener("pointerup", (e) => {
         return;
     if (!(id in widgets))
         return;
-    renderNode(id, null);
+    const rect = preview.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const el = doc.elementFromPoint(x, y);
+    if (!el)
+        return;
+    const parent = el.closest("[data-can-have-children='true']");
+    renderNode(id, parent);
     if (preview) {
         preview.style.pointerEvents = "auto";
     }

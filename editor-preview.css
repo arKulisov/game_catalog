@@ -39,10 +39,16 @@
   inset: var(--pad);
 }
 
+.element {
+  position: relative;
+  box-sizing: border-box;
+}
+
 .editor-add {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 50%;
+  bottom: 50%;
+  transform: translate(50%, 50%);
   z-index: 1;
   width: 28px;
   height: 28px;
