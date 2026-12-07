@@ -96,12 +96,15 @@ function checkChildren(element: HTMLElement | null) {
 function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   const node = widgets[id as keyof typeof widgets];
   const tag = node.tag || "div";
-  const element = doc!.createElement(tag);
+  const element: HTMLElement = doc!.createElement(tag);
 
   const elementId = crypto.randomUUID();
   element.dataset.id = elementId;
   element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
   element.classList.add(id, `${id}__${elementId}`, "element");
+  if (id === 'text') {
+    element.textContent = node.inspector.text?.default || "Текст";
+  }
   if (node.canHaveChildren) {
     const addButton = doc!.createElement("button");
     addButton.type = "button";
@@ -140,7 +143,7 @@ type WidgetDef = {
   label: string;
   tag?: string;
   canHaveChildren: boolean;
-  inspector: Record<string, { type: string; label: string }>;
+  inspector: Record<string, { type: string; label: string, default?: string }>;
 };
 
 const widgets: Record<NodeType, WidgetDef> = {
@@ -158,7 +161,7 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "p",
     canHaveChildren: false,
     inspector: {
-      text: { type: "textarea", label: "Текст" },
+      text: { type: "textarea", label: "Текст", default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
       tag: { type: "select", label: "HTML-тег" },
     },
   },
@@ -192,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
     widgetBar.appendChild(widgetElement);
   });
 
-  
+
 });
 
 
@@ -213,19 +216,19 @@ preview?.addEventListener("load", () => {
   if (!placeholder) return;
   page = doc.querySelector<HTMLElement>("#page");
   applyStyles();
-  
-doc.addEventListener("pointerdown", (e: PointerEvent) => {
-  if (!(e.target instanceof previewWindow.HTMLElement)) return;
-  if (e.target.closest("[data-editor-ui]")) return;
 
-  const clickedElement = e.target.closest<HTMLElement>(".element");
-  const activeElement = doc!.querySelector<HTMLElement>(".active__element");
+  doc.addEventListener("pointerdown", (e: PointerEvent) => {
+    if (!(e.target instanceof previewWindow.HTMLElement)) return;
+    if (e.target.closest("[data-editor-ui]")) return;
 
-  if (clickedElement === activeElement) return;
+    const clickedElement = e.target.closest<HTMLElement>(".element");
+    const activeElement = doc!.querySelector<HTMLElement>(".active__element");
 
-  if (activeElement) deactivateElement(activeElement);
-  if (clickedElement) activateElement(clickedElement);
-});
+    if (clickedElement === activeElement) return;
+
+    if (activeElement) deactivateElement(activeElement);
+    if (clickedElement) activateElement(clickedElement);
+  });
 });
 
 function activateElement(element: HTMLElement): void {
@@ -335,7 +338,7 @@ document.addEventListener("pointerup", (e: PointerEvent) => {
   const x = e.clientX - rect.left;
   const y = e.clientY - rect.top;
   const el = doc!.elementFromPoint(x, y);
-  if (!el) return;  
+  if (!el) return;
   const parent = el.closest<HTMLElement>("[data-can-have-children='true']");
 
   renderNode(id as NodeType, parent);

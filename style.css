@@ -246,6 +246,8 @@ svg {
   flex-direction: column;
   gap: var(--gap);
   padding: var(--gap);
+  position: relative;
+  overflow-x: hidden;
 }
 
 .leftPanel {
@@ -305,3 +307,15 @@ svg {
   border-radius: 8px;
 }
 
+.inspector {
+  background: var(--panel-raised);
+  border-left: 1px solid var(--border);
+  padding: var(--gap);
+  overflow-y: auto;
+  transition: transform 0.3s ease-in-out;
+}
+.inspector--hidden {
+  display: none;
+  transform: translateX(100%);
+  
+}
