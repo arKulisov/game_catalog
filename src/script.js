@@ -335,5 +335,19 @@ document.addEventListener("pointerup", (e) => {
     widget?.classList.add("is-active");
     draggable = false;
 });
+const tabs = document.querySelector(".inspector__tabs");
+tabs?.addEventListener("click", (e) => {
+    if (!(e.target instanceof HTMLElement))
+        return;
+    const tab = e.target.closest(".inspector__tab");
+    if (!tab)
+        return;
+    const tabId = tab.dataset.tab;
+    if (!tabId)
+        return;
+    const tabContent = document.querySelector(`.inspector__panel[data-tab="${tabId}"]`);
+    tab.classList.toggle("inspector__tab--active");
+    tabContent?.classList.toggle("inspector__panel--active");
+});
 export {};
 //# sourceMappingURL=script.js.map

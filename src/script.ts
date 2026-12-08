@@ -368,3 +368,15 @@ document.addEventListener("pointerup", (e: PointerEvent) => {
   draggable = false;
 });
 
+const tabs = document.querySelector<HTMLElement>(".inspector__tabs");
+tabs?.addEventListener("click", (e: MouseEvent) => {
+  if (!(e.target instanceof HTMLElement)) return;
+  const tab = e.target.closest<HTMLElement>(".inspector__tab");
+  if (!tab) return;
+  const tabId = tab.dataset.tab;
+  if (!tabId) return;
+
+  const tabContent = document.querySelector<HTMLElement>(`.inspector__panel[data-tab="${tabId}"]`);
+  tab.classList.toggle("inspector__tab--active");
+  tabContent?.classList.toggle("inspector__panel--active");
+})

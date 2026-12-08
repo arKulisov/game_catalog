@@ -224,6 +224,9 @@ svg {
   grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
 }
 
+.workspace.is-left-closed  { --left: 0px; }
+.workspace.is-right-closed { --right: 0px; }
+
 .sidebar__header {
   display: flex;
   flex-direction: row;
@@ -250,12 +253,17 @@ svg {
   overflow-x: hidden;
 }
 
-.leftPanel {
+.left-panel {
   background: var(--panel);
   border-right: 1px solid var(--border);
   overflow: hidden;
-  
 }
+.right-panel {
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+
 
 .sidebar__content {
   display: grid;
@@ -263,11 +271,17 @@ svg {
   gap: var(--gap);
 }
 
-.rightPanel {
-  background: var(--panel);
-  border-left: 1px solid var(--border);
+.left-panel,
+.right-panel {
   overflow: hidden;
+  transition: opacity 0.2s ease;
 }
+.workspace.is-left-closed  .left-panel,
+.workspace.is-right-closed .right-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+
 
 .widget {
   background: var(--panel-raised);
@@ -307,15 +321,31 @@ svg {
   border-radius: 8px;
 }
 
-.inspector {
-  background: var(--panel-raised);
-  border-left: 1px solid var(--border);
-  padding: var(--gap);
-  overflow-y: auto;
-  transition: transform 0.3s ease-in-out;
+.inspector__panel {
+  display: none;
+  flex-direction: column;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
 }
-.inspector--hidden {
+
+.inspector__panel--active {
+  display: flex;
+}
+
+.inspector, .project-tree {
+  position: absolute;
+  inset: 0;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s;
+}
+.inspector--visible, .project-tree--visible {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.right-panel  {
   display: none;
   transform: translateX(100%);
-  
+  transition: transform 0.25s ease, visibility 0.25s;
 }
