@@ -195,16 +195,31 @@
       <aside class="right-panel sidebar">
         <div class="inspector inspector--hidden">
           <div class="sidebar__header">Редактировать <span class="inspector__target"></span></div>
-          <div class="sidebar__content"></div>
-          <div class="sidebar__footer"></div>
+          <div class="sidebar__content">
+            <div class="inspector">
+              <div class="inspector__tabs" role="tablist">
+                <button class="inspector__tab inspector__tab--active" data-tab="content" role="tab"
+                  aria-selected="true">Содержимое</button>
+                <button class="inspector__tab" data-tab="style" role="tab" aria-selected="false">Стиль</button>
+                <button class="inspector__tab" data-tab="advanced" role="tab" aria-selected="false">Расширенные</button>
+              </div>
+              <div class="inspector__panels">
+                <div class="inspector__panel inspector__panel--active" data-tab="content"></div>
+                <div class="inspector__panel" data-tab="style"></div>
+                <div class="inspector__panel" data-tab="advanced"></div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="project-tree">
-          <div class="sidebar__header"></div>
-          <div class="sidebar__content"></div>
-          <div class="sidebar__footer"></div>
-        </div>
-      </aside>
+        <div class="sidebar__footer"></div>
     </div>
+    <div class="project-tree">
+      <div class="sidebar__header"></div>
+      <div class="sidebar__content"></div>
+      <div class="sidebar__footer"></div>
+    </div>
+    </aside>
+  </div>
   </div>
 </body>
 

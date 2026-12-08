@@ -143,6 +143,7 @@ type WidgetDef = {
   label: string;
   tag?: string;
   canHaveChildren: boolean;
+  contentEditable?: boolean;
   inspector: Record<string, { type: string; label: string, default?: string }>;
 };
 
@@ -160,6 +161,7 @@ const widgets: Record<NodeType, WidgetDef> = {
     label: "Текст",
     tag: "p",
     canHaveChildren: false,
+    contentEditable: true,
     inspector: {
       text: { type: "textarea", label: "Текст", default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
       tag: { type: "select", label: "HTML-тег" },
@@ -194,8 +196,6 @@ document.addEventListener("DOMContentLoaded", () => {
     widgetElement.dataset.id = type;
     widgetBar.appendChild(widgetElement);
   });
-
-
 });
 
 
@@ -218,6 +218,7 @@ preview?.addEventListener("load", () => {
   applyStyles();
 
   doc.addEventListener("pointerdown", (e: PointerEvent) => {
+    e.preventDefault();
     if (!(e.target instanceof previewWindow.HTMLElement)) return;
     if (e.target.closest("[data-editor-ui]")) return;
 
@@ -233,12 +234,27 @@ preview?.addEventListener("load", () => {
 
 function activateElement(element: HTMLElement): void {
   element.classList.add("active__element");
-  console.log('activate', element)
+  if (element.contentEditable) {
+    element.contentEditable = "plaintext-only";
+    element.focus();
+    createCaret(element);
+  }
+  
 }
 
 function deactivateElement(element: HTMLElement): void {
   element.classList.remove("active__element");
-  console.log('deactivate', element)
+  element.contentEditable = "false";
+  element.blur();
+}
+
+function createCaret(element: HTMLElement): void {
+  const r = doc?.createRange();
+  r?.selectNodeContents(element);
+  r?.collapse(false);
+  const sel = doc?.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(r!);
 }
 
 if (preview instanceof HTMLIFrameElement) {

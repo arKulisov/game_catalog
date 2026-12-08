@@ -86,6 +86,9 @@ function renderNode(id, parent) {
     element.dataset.id = elementId;
     element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
     element.classList.add(id, `${id}__${elementId}`, "element");
+    if (id === 'text') {
+        element.textContent = node.inspector.text?.default || "Текст";
+    }
     if (node.canHaveChildren) {
         const addButton = doc.createElement("button");
         addButton.type = "button";
@@ -131,8 +134,9 @@ const widgets = {
         label: "Текст",
         tag: "p",
         canHaveChildren: false,
+        contentEditable: true,
         inspector: {
-            text: { type: "textarea", label: "Текст" },
+            text: { type: "textarea", label: "Текст", default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
             tag: { type: "select", label: "HTML-тег" },
         },
     },
@@ -185,6 +189,7 @@ preview?.addEventListener("load", () => {
     page = doc.querySelector("#page");
     applyStyles();
     doc.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
         if (!(e.target instanceof previewWindow.HTMLElement))
             return;
         if (e.target.closest("[data-editor-ui]"))
@@ -201,11 +206,24 @@ preview?.addEventListener("load", () => {
 });
 function activateElement(element) {
     element.classList.add("active__element");
-    console.log('activate', element);
+    if (element.contentEditable) {
+        element.contentEditable = "plaintext-only";
+        element.focus();
+        createCaret(element);
+    }
 }
 function deactivateElement(element) {
     element.classList.remove("active__element");
-    console.log('deactivate', element);
+    element.contentEditable = "false";
+    element.blur();
+}
+function createCaret(element) {
+    const r = doc?.createRange();
+    r?.selectNodeContents(element);
+    r?.collapse(false);
+    const sel = doc?.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
 }
 if (preview instanceof HTMLIFrameElement) {
     preview.srcdoc = `
