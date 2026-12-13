@@ -99,7 +99,7 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   const element: HTMLElement = doc!.createElement(tag);
 
   const elementId = crypto.randomUUID();
-  element.dataset.id = elementId;
+  element.dataset.type = id;
   element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
   element.classList.add(id, `${id}__${elementId}`, "element");
   if (id === 'text') {
@@ -132,11 +132,13 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   return element;
 }
 
-const elementCreators = {
-  text: () => document.createElement("p"),
-  img: () => document.createElement("img"),
-  button: () => document.createElement("button"),
-  container: () => document.createElement("div"),
+
+type FieldType = "text" | "textarea" | "select";
+
+type FieldDef = {
+  type: FieldType;
+  label: string;
+  default?: string;
 };
 
 type WidgetDef = {
@@ -144,8 +146,15 @@ type WidgetDef = {
   tag?: string;
   canHaveChildren: boolean;
   contentEditable?: boolean;
-  inspector: Record<string, { type: string; label: string, default?: string }>;
+  inspector: Record<string, FieldDef>;
 };
+
+const FIELDS = {
+  text: { type: "textarea", label: "Текст" },
+  tag: { type: "select", label: "HTML-тег" },
+  src: { type: "text", label: "URL изображения" },
+  alt: { type: "text", label: "Альтернативный текст" },
+} as const;
 
 const widgets: Record<NodeType, WidgetDef> = {
   container: {
@@ -153,8 +162,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "div",
     canHaveChildren: true,
     inspector: {
-      text: { type: "textarea", label: "Текст" },
-      tag: { type: "select", label: "HTML-тег" },
+      text: FIELDS.text,
+      tag: FIELDS.tag,
     },
   },
   text: {
@@ -163,8 +172,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     canHaveChildren: false,
     contentEditable: true,
     inspector: {
-      text: { type: "textarea", label: "Текст", default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
-      tag: { type: "select", label: "HTML-тег" },
+      text: { ...FIELDS.text, default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
+      tag: FIELDS.tag,
     },
   },
   img: {
@@ -172,8 +181,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "img",
     canHaveChildren: false,
     inspector: {
-      src: { type: "text", label: "URL изображения" },
-      alt: { type: "text", label: "Альтернативный текст" },
+      src: FIELDS.src,
+      alt: FIELDS.alt,
     },
   },
   button: {
@@ -181,11 +190,13 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "button",
     canHaveChildren: false,
     inspector: {
-      text: { type: "textarea", label: "Текст" },
-      tag: { type: "select", label: "HTML-тег" },
+      text: FIELDS.text,
+      tag: FIELDS.tag,
     },
   },
 };
+
+
 const widgetBar = document.querySelector<HTMLElement>(".sidebar__content");
 document.addEventListener("DOMContentLoaded", () => {
   if (!widgetBar) return;
@@ -218,34 +229,36 @@ preview?.addEventListener("load", () => {
   applyStyles();
 
   doc.addEventListener("pointerdown", (e: PointerEvent) => {
-    e.preventDefault();
-    if (!(e.target instanceof previewWindow.HTMLElement)) return;
-    if (e.target.closest("[data-editor-ui]")) return;
+  if (!(e.target instanceof previewWindow.HTMLElement)) return;
+  if (e.target.closest("[data-editor-ui]")) return;
 
-    const clickedElement = e.target.closest<HTMLElement>(".element");
-    const activeElement = doc!.querySelector<HTMLElement>(".active__element");
+  const clickedElement = e.target.closest<HTMLElement>(".element");
+  const activeElement = doc!.querySelector<HTMLElement>(".active__element");
 
-    if (clickedElement === activeElement) return;
+  if (clickedElement === activeElement) return;
 
-    if (activeElement) deactivateElement(activeElement);
-    if (clickedElement) activateElement(clickedElement);
-  });
+  if (activeElement) deactivateElement(activeElement);
+  if (clickedElement) activateElement(clickedElement);
+});
 });
 
 function activateElement(element: HTMLElement): void {
   element.classList.add("active__element");
-  if (element.contentEditable) {
+  const type = element.dataset.type as NodeType | undefined;
+  if (type && widgets[type].contentEditable) {
     element.contentEditable = "plaintext-only";
     element.focus();
     createCaret(element);
   }
-  
 }
 
 function deactivateElement(element: HTMLElement): void {
   element.classList.remove("active__element");
-  element.contentEditable = "false";
-  element.blur();
+  const type = element.dataset.type as NodeType | undefined;
+  if (type && widgets[type].contentEditable) {
+    element.contentEditable = "false";
+    element.blur();
+  }
 }
 
 function createCaret(element: HTMLElement): void {
@@ -266,7 +279,7 @@ if (preview instanceof HTMLIFrameElement) {
       <style>body { margin: 0; padding: 50px 250px}</style>
     </head>
     <body>
-    <main id="page" class="container data.can-have-children='true'">
+    <main id="page" class="container" data-can-have-children="true">
       <div class="editor__placeholder"></div>
     </main>
     </body>
@@ -378,5 +391,16 @@ tabs?.addEventListener("click", (e: MouseEvent) => {
 
   const tabContent = document.querySelector<HTMLElement>(`.inspector__panel[data-tab="${tabId}"]`);
   tab.classList.toggle("inspector__tab--active");
+  document.querySelectorAll<HTMLElement>(".inspector__panel--active").forEach(el => {
+    el.classList.remove("inspector__panel--active")
+  })
   tabContent?.classList.toggle("inspector__panel--active");
+})
+
+const workspace = document.querySelector<HTMLElement>('.workspace');
+document.addEventListener('click', (e: MouseEvent) => {
+  if (!(e.target instanceof Element)) return;
+  const closeBtn = e.target.closest<HTMLElement>('.sidebar__close');
+  if (!closeBtn) return;
+  workspace?.classList.toggle('is-closed')
 })

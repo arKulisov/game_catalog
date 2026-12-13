@@ -83,7 +83,7 @@ function renderNode(id, parent) {
     const tag = node.tag || "div";
     const element = doc.createElement(tag);
     const elementId = crypto.randomUUID();
-    element.dataset.id = elementId;
+    element.dataset.type = id;
     element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
     element.classList.add(id, `${id}__${elementId}`, "element");
     if (id === 'text') {
@@ -114,11 +114,11 @@ function renderNode(id, parent) {
     widgetShadow?.remove();
     return element;
 }
-const elementCreators = {
-    text: () => document.createElement("p"),
-    img: () => document.createElement("img"),
-    button: () => document.createElement("button"),
-    container: () => document.createElement("div"),
+const FIELDS = {
+    text: { type: "textarea", label: "Текст" },
+    tag: { type: "select", label: "HTML-тег" },
+    src: { type: "text", label: "URL изображения" },
+    alt: { type: "text", label: "Альтернативный текст" },
 };
 const widgets = {
     container: {
@@ -126,8 +126,8 @@ const widgets = {
         tag: "div",
         canHaveChildren: true,
         inspector: {
-            text: { type: "textarea", label: "Текст" },
-            tag: { type: "select", label: "HTML-тег" },
+            text: FIELDS.text,
+            tag: FIELDS.tag,
         },
     },
     text: {
@@ -136,8 +136,8 @@ const widgets = {
         canHaveChildren: false,
         contentEditable: true,
         inspector: {
-            text: { type: "textarea", label: "Текст", default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
-            tag: { type: "select", label: "HTML-тег" },
+            text: { ...FIELDS.text, default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
+            tag: FIELDS.tag,
         },
     },
     img: {
@@ -145,8 +145,8 @@ const widgets = {
         tag: "img",
         canHaveChildren: false,
         inspector: {
-            src: { type: "text", label: "URL изображения" },
-            alt: { type: "text", label: "Альтернативный текст" },
+            src: FIELDS.src,
+            alt: FIELDS.alt,
         },
     },
     button: {
@@ -154,8 +154,8 @@ const widgets = {
         tag: "button",
         canHaveChildren: false,
         inspector: {
-            text: { type: "textarea", label: "Текст" },
-            tag: { type: "select", label: "HTML-тег" },
+            text: FIELDS.text,
+            tag: FIELDS.tag,
         },
     },
 };
@@ -189,7 +189,6 @@ preview?.addEventListener("load", () => {
     page = doc.querySelector("#page");
     applyStyles();
     doc.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
         if (!(e.target instanceof previewWindow.HTMLElement))
             return;
         if (e.target.closest("[data-editor-ui]"))
@@ -206,7 +205,8 @@ preview?.addEventListener("load", () => {
 });
 function activateElement(element) {
     element.classList.add("active__element");
-    if (element.contentEditable) {
+    const type = element.dataset.type;
+    if (type && widgets[type].contentEditable) {
         element.contentEditable = "plaintext-only";
         element.focus();
         createCaret(element);
@@ -214,8 +214,11 @@ function activateElement(element) {
 }
 function deactivateElement(element) {
     element.classList.remove("active__element");
-    element.contentEditable = "false";
-    element.blur();
+    const type = element.dataset.type;
+    if (type && widgets[type].contentEditable) {
+        element.contentEditable = "false";
+        element.blur();
+    }
 }
 function createCaret(element) {
     const r = doc?.createRange();
@@ -234,7 +237,7 @@ if (preview instanceof HTMLIFrameElement) {
       <style>body { margin: 0; padding: 50px 250px}</style>
     </head>
     <body>
-    <main id="page" class="container data.can-have-children='true'">
+    <main id="page" class="container" data-can-have-children="true">
       <div class="editor__placeholder"></div>
     </main>
     </body>
@@ -347,7 +350,19 @@ tabs?.addEventListener("click", (e) => {
         return;
     const tabContent = document.querySelector(`.inspector__panel[data-tab="${tabId}"]`);
     tab.classList.toggle("inspector__tab--active");
+    document.querySelectorAll(".inspector__panel--active").forEach(el => {
+        el.classList.remove("inspector__panel--active");
+    });
     tabContent?.classList.toggle("inspector__panel--active");
+});
+const workspace = document.querySelector('.workspace');
+document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element))
+        return;
+    const closeBtn = e.target.closest('.sidebar__close');
+    if (!closeBtn)
+        return;
+    workspace?.classList.toggle('is-closed');
 });
 export {};
 //# sourceMappingURL=script.js.map
