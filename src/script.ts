@@ -11,24 +11,25 @@ interface PageNode {
   children: Array<PageNode>;
 }
 let page: HTMLElement | null = null;
+let selectedElement: HTMLElement | null = null;
 
 const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
-  "container": {
-    "base": {
-      "display": "flex",
+  container: {
+    base: {
+      display: "flex",
       "flex-direction": "column",
-      "gap": "8px",
-      "width": "100%",
+      gap: "8px",
+      width: "100%",
       "min-height": "900px",
-      "padding": "16px",
+      padding: "16px",
       "box-sizing": "border-box",
     },
   },
-  "text": {
-    "base": {
-      "display": "block",
-      "margin": "0",
-      "padding": "8px",
+  text: {
+    base: {
+      display: "block",
+      margin: "0",
+      padding: "8px",
       "min-height": "24px",
       "box-sizing": "border-box",
       "font-family": "sans-serif",
@@ -36,29 +37,29 @@ const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
       "line-height": "1.4",
     },
   },
-  "img": {
-    "base": {
-      "display": "block",
-      "width": "200px",
-      "height": "150px",
+  img: {
+    base: {
+      display: "block",
+      width: "200px",
+      height: "150px",
       "box-sizing": "border-box",
-      "border": "1px dashed #c0c0c0",
+      border: "1px dashed #c0c0c0",
       "object-fit": "cover",
     },
   },
-  "button": {
-    "base": {
-      "display": "inline-flex",
+  button: {
+    base: {
+      display: "inline-flex",
       "align-items": "center",
       "justify-content": "center",
-      "padding": "10px 20px",
+      padding: "10px 20px",
       "min-width": "120px",
       "min-height": "40px",
       "box-sizing": "border-box",
-      "color": "#ffffff",
+      color: "#ffffff",
       "font-family": "sans-serif",
       "font-size": "14px",
-      "cursor": "pointer",
+      cursor: "pointer",
     },
   },
 };
@@ -82,16 +83,18 @@ function applyStyles() {
         const query = mediaQueries[breakpoint as keyof typeof mediaQueries];
         previewStyle!.textContent += `@media ${query} { .${type} { ${css} } }\n`;
       }
-    })
-  })
+    });
+  });
 }
 
 function checkChildren(element: HTMLElement | null) {
   if (!element) return;
   const hasChildren = !!element.querySelector(":scope > :not(.editor-chrome)");
-  element.querySelectorAll<HTMLElement>(":scope > .editor-chrome").forEach(chrome => {
-    chrome.style.display = hasChildren ? "none" : "";
-  });
+  element
+    .querySelectorAll<HTMLElement>(":scope > .editor-chrome")
+    .forEach((chrome) => {
+      chrome.style.display = hasChildren ? "none" : "";
+    });
 }
 function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   const node = widgets[id as keyof typeof widgets];
@@ -102,8 +105,8 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   element.dataset.type = id;
   element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
   element.classList.add(id, `${id}__${elementId}`, "element");
-  if (id === 'text') {
-    element.textContent = node.inspector.text?.default || "Текст";
+  if (id === "text") {
+    element.textContent = node.inspector.content.text?.default || "Текст";
   }
   if (node.canHaveChildren) {
     const addButton = doc!.createElement("button");
@@ -132,7 +135,6 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   return element;
 }
 
-
 type FieldType = "text" | "textarea" | "select";
 
 type FieldDef = {
@@ -141,12 +143,14 @@ type FieldDef = {
   default?: string;
 };
 
+type InspectorTab = "content" | "style" | "advanced";
+
 type WidgetDef = {
   label: string;
   tag?: string;
   canHaveChildren: boolean;
   contentEditable?: boolean;
-  inspector: Record<string, FieldDef>;
+  inspector: Record<InspectorTab, Record<string, FieldDef>>;
 };
 
 const FIELDS = {
@@ -154,7 +158,19 @@ const FIELDS = {
   tag: { type: "select", label: "HTML-тег" },
   src: { type: "text", label: "URL изображения" },
   alt: { type: "text", label: "Альтернативный текст" },
+  id: { type: "text", label: "ID" },
+  class: { type: "text", label: "Классы" },
 } as const;
+
+const COMMON_ADVANCED = {
+  id: FIELDS.id,
+  class: FIELDS.class,
+};
+
+const COMMON_CONTENT_TEXT = {
+  text: FIELDS.text,
+  tag: FIELDS.tag,
+};
 
 const widgets: Record<NodeType, WidgetDef> = {
   container: {
@@ -162,8 +178,22 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "div",
     canHaveChildren: true,
     inspector: {
-      text: FIELDS.text,
-      tag: FIELDS.tag,
+      content: {
+        text: FIELDS.text,
+        tag: FIELDS.tag,
+      },
+      style: {
+        display: { type: "text", label: "Display" },
+        "flex-direction": { type: "text", label: "Flex направление" },
+        gap: { type: "text", label: "Gap" },
+        padding: { type: "text", label: "Padding" },
+        "min-height": { type: "text", label: "Мин. высота" },
+        background: { type: "text", label: "Фон" },
+        border: { type: "text", label: "Граница" },
+      },
+      advanced: {
+        ...COMMON_ADVANCED,
+      },
     },
   },
   text: {
@@ -172,8 +202,26 @@ const widgets: Record<NodeType, WidgetDef> = {
     canHaveChildren: false,
     contentEditable: true,
     inspector: {
-      text: { ...FIELDS.text, default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
-      tag: FIELDS.tag,
+      content: {
+        text: {
+          ...FIELDS.text,
+          default:
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+        },
+        tag: FIELDS.tag,
+      },
+      style: {
+        "font-family": { type: "text", label: "Шрифт" },
+        "font-size": { type: "text", label: "Размер шрифта" },
+        "font-weight": { type: "text", label: "Жирность" },
+        "line-height": { type: "text", label: "Межстрочный" },
+        color: { type: "text", label: "Цвет" },
+        "text-align": { type: "text", label: "Выравнивание" },
+        padding: { type: "text", label: "Padding" },
+      },
+      advanced: {
+        ...COMMON_ADVANCED,
+      },
     },
   },
   img: {
@@ -181,8 +229,21 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "img",
     canHaveChildren: false,
     inspector: {
-      src: FIELDS.src,
-      alt: FIELDS.alt,
+      content: {
+        src: FIELDS.src,
+        alt: FIELDS.alt,
+      },
+      style: {
+        width: { type: "text", label: "Ширина" },
+        height: { type: "text", label: "Высота" },
+        "object-fit": { type: "text", label: "Object-fit" },
+        "border-radius": { type: "text", label: "Скругление" },
+        border: { type: "text", label: "Граница" },
+        opacity: { type: "text", label: "Прозрачность" },
+      },
+      advanced: {
+        ...COMMON_ADVANCED,
+      },
     },
   },
   button: {
@@ -190,12 +251,25 @@ const widgets: Record<NodeType, WidgetDef> = {
     tag: "button",
     canHaveChildren: false,
     inspector: {
-      text: FIELDS.text,
-      tag: FIELDS.tag,
+      content: {
+        text: { ...FIELDS.text, default: "Кнопка" },
+        tag: FIELDS.tag,
+      },
+      style: {
+        display: { type: "text", label: "Display" },
+        padding: { type: "text", label: "Padding" },
+        background: { type: "text", label: "Фон" },
+        color: { type: "text", label: "Цвет текста" },
+        border: { type: "text", label: "Граница" },
+        "border-radius": { type: "text", label: "Скругление" },
+        "font-size": { type: "text", label: "Размер шрифта" },
+      },
+      advanced: {
+        ...COMMON_ADVANCED,
+      },
     },
   },
 };
-
 
 const widgetBar = document.querySelector<HTMLElement>(".sidebar__content");
 document.addEventListener("DOMContentLoaded", () => {
@@ -209,37 +283,45 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-
-
 const preview = document.querySelector<HTMLIFrameElement>("#preview");
 let doc: Document | null = null;
 let placeholder: Element | null = null;
 let previewStyle: HTMLStyleElement | null = null;
 
 preview?.addEventListener("load", () => {
-
   doc = preview?.contentDocument;
   if (!doc) return;
   const previewWindow = doc.defaultView;
   if (!previewWindow) return;
   placeholder = doc.querySelector<Element>(".editor__placeholder") ?? null;
-  previewStyle = doc.head.querySelector('style');
+  previewStyle = doc.head.querySelector("style");
   if (!placeholder) return;
   page = doc.querySelector<HTMLElement>("#page");
   applyStyles();
 
   doc.addEventListener("pointerdown", (e: PointerEvent) => {
-  if (!(e.target instanceof previewWindow.HTMLElement)) return;
-  if (e.target.closest("[data-editor-ui]")) return;
+    if (!(e.target instanceof previewWindow.HTMLElement)) return;
+    if (e.target.closest("[data-editor-ui]")) return;
 
-  const clickedElement = e.target.closest<HTMLElement>(".element");
-  const activeElement = doc!.querySelector<HTMLElement>(".active__element");
+    const clickedElement = e.target.closest<HTMLElement>(".element");
 
-  if (clickedElement === activeElement) return;
+    if (clickedElement === selectedElement) return;
 
-  if (activeElement) deactivateElement(activeElement);
-  if (clickedElement) activateElement(clickedElement);
-});
+    if (selectedElement) deactivateElement(selectedElement);
+    selectedElement = clickedElement;
+    if (selectedElement) activateElement(selectedElement);
+  });
+
+  doc.addEventListener("input", (e: InputEvent) => {
+    if (!(e.target instanceof previewWindow.HTMLElement)) return;
+    const element = e.target.closest<HTMLElement>(".element[data-type='text']") as HTMLElement | null;
+    if (!element) return;
+
+    const textArea = document.querySelector<HTMLTextAreaElement>('.inspector__panel[data-tab="content"] textarea');
+    if (!textArea) return;
+    textArea.value = element.textContent ?? "";
+  })
+    
 });
 
 function activateElement(element: HTMLElement): void {
@@ -250,6 +332,7 @@ function activateElement(element: HTMLElement): void {
     element.focus();
     createCaret(element);
   }
+  orchestrateInspector(element);
 }
 
 function deactivateElement(element: HTMLElement): void {
@@ -286,7 +369,6 @@ if (preview instanceof HTMLIFrameElement) {
   </html>
 `;
 }
-
 
 let draggable = false;
 let widgetShadow: HTMLElement | null = null;
@@ -372,9 +454,9 @@ document.addEventListener("pointerup", (e: PointerEvent) => {
 
   renderNode(id as NodeType, parent);
   if (preview) {
-    preview.style.pointerEvents = "auto"
-  };
-  const widget = document.querySelector('.not-active');
+    preview.style.pointerEvents = "auto";
+  }
+  const widget = document.querySelector(".not-active");
   widgetShadow.classList.remove("widget__shadow", "is-active");
   widget?.classList.remove("not-active");
   widget?.classList.add("is-active");
@@ -389,18 +471,73 @@ tabs?.addEventListener("click", (e: MouseEvent) => {
   const tabId = tab.dataset.tab;
   if (!tabId) return;
 
-  const tabContent = document.querySelector<HTMLElement>(`.inspector__panel[data-tab="${tabId}"]`);
+  const tabContent = document.querySelector<HTMLElement>(
+    `.inspector__panel[data-tab="${tabId}"]`,
+  );
   tab.classList.toggle("inspector__tab--active");
-  document.querySelectorAll<HTMLElement>(".inspector__panel--active").forEach(el => {
-    el.classList.remove("inspector__panel--active")
-  })
+  document
+    .querySelectorAll<HTMLElement>(".inspector__panel--active")
+    .forEach((el) => {
+      el.classList.remove("inspector__panel--active");
+    });
   tabContent?.classList.toggle("inspector__panel--active");
-})
+});
 
-const workspace = document.querySelector<HTMLElement>('.workspace');
-document.addEventListener('click', (e: MouseEvent) => {
+const workspace = document.querySelector<HTMLElement>(".workspace");
+document.addEventListener("click", (e: MouseEvent) => {
   if (!(e.target instanceof Element)) return;
-  const closeBtn = e.target.closest<HTMLElement>('.sidebar__close');
+  const closeBtn = e.target.closest<HTMLElement>(".sidebar__close");
   if (!closeBtn) return;
-  workspace?.classList.toggle('is-closed')
+  workspace?.classList.toggle("is-closed");
+});
+
+function renderContentFields(element: HTMLElement): void {
+  const type = element.dataset.type as NodeType | undefined;
+  if (!type) return;
+
+  const panel = document.querySelector<HTMLElement>(
+    '.inspector__panel[data-tab="content"]',
+  );
+  if (!panel) return;
+  panel.innerHTML = "";
+
+  const schema = widgets[type].inspector.content;
+
+  Object.entries(schema).forEach(([name, field]) => {
+    const label = document.createElement("label");
+    label.className = "inspector__label";
+    label.textContent = field.label;
+
+    let control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+    if (field.type === "textarea") {
+      control = document.createElement("textarea");
+      control.className = "inspector__textarea";
+      control.value = element.textContent ?? "";
+    } else {
+      control = document.createElement("input");
+      control.type = "text";
+      control.className = "inspector__input";
+      control.value = element.textContent ?? "";
+    }
+
+    control.dataset.field = name;
+    panel.append(label, control);
+  });
+}
+
+function orchestrateInspector(element: HTMLElement): void {
+  const type = element.dataset.type as NodeType | undefined;
+  if (!type) return;
+  renderContentFields(element);
+}
+
+const inspectorPanel = document.querySelector<HTMLElement>(".inspector__panel[data-tab='content']");
+inspectorPanel?.addEventListener("input", (e: InputEvent) => {
+  if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) return;
+  if (!selectedElement) return;
+
+  const textArea = e.target.closest<HTMLTextAreaElement>(".inspector__textarea");
+  if (!textArea) return;
+  selectedElement.textContent = textArea.value;
 })

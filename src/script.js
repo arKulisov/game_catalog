@@ -1,21 +1,22 @@
 let page = null;
+let selectedElement = null;
 const defaultStyles = {
-    "container": {
-        "base": {
-            "display": "flex",
+    container: {
+        base: {
+            display: "flex",
             "flex-direction": "column",
-            "gap": "8px",
-            "width": "100%",
+            gap: "8px",
+            width: "100%",
             "min-height": "900px",
-            "padding": "16px",
+            padding: "16px",
             "box-sizing": "border-box",
         },
     },
-    "text": {
-        "base": {
-            "display": "block",
-            "margin": "0",
-            "padding": "8px",
+    text: {
+        base: {
+            display: "block",
+            margin: "0",
+            padding: "8px",
             "min-height": "24px",
             "box-sizing": "border-box",
             "font-family": "sans-serif",
@@ -23,29 +24,29 @@ const defaultStyles = {
             "line-height": "1.4",
         },
     },
-    "img": {
-        "base": {
-            "display": "block",
-            "width": "200px",
-            "height": "150px",
+    img: {
+        base: {
+            display: "block",
+            width: "200px",
+            height: "150px",
             "box-sizing": "border-box",
-            "border": "1px dashed #c0c0c0",
+            border: "1px dashed #c0c0c0",
             "object-fit": "cover",
         },
     },
-    "button": {
-        "base": {
-            "display": "inline-flex",
+    button: {
+        base: {
+            display: "inline-flex",
             "align-items": "center",
             "justify-content": "center",
-            "padding": "10px 20px",
+            padding: "10px 20px",
             "min-width": "120px",
             "min-height": "40px",
             "box-sizing": "border-box",
-            "color": "#ffffff",
+            color: "#ffffff",
             "font-family": "sans-serif",
             "font-size": "14px",
-            "cursor": "pointer",
+            cursor: "pointer",
         },
     },
 };
@@ -74,7 +75,9 @@ function checkChildren(element) {
     if (!element)
         return;
     const hasChildren = !!element.querySelector(":scope > :not(.editor-chrome)");
-    element.querySelectorAll(":scope > .editor-chrome").forEach(chrome => {
+    element
+        .querySelectorAll(":scope > .editor-chrome")
+        .forEach((chrome) => {
         chrome.style.display = hasChildren ? "none" : "";
     });
 }
@@ -86,8 +89,8 @@ function renderNode(id, parent) {
     element.dataset.type = id;
     element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
     element.classList.add(id, `${id}__${elementId}`, "element");
-    if (id === 'text') {
-        element.textContent = node.inspector.text?.default || "Текст";
+    if (id === "text") {
+        element.textContent = node.inspector.content.text?.default || "Текст";
     }
     if (node.canHaveChildren) {
         const addButton = doc.createElement("button");
@@ -119,6 +122,16 @@ const FIELDS = {
     tag: { type: "select", label: "HTML-тег" },
     src: { type: "text", label: "URL изображения" },
     alt: { type: "text", label: "Альтернативный текст" },
+    id: { type: "text", label: "ID" },
+    class: { type: "text", label: "Классы" },
+};
+const COMMON_ADVANCED = {
+    id: FIELDS.id,
+    class: FIELDS.class,
+};
+const COMMON_CONTENT_TEXT = {
+    text: FIELDS.text,
+    tag: FIELDS.tag,
 };
 const widgets = {
     container: {
@@ -126,8 +139,22 @@ const widgets = {
         tag: "div",
         canHaveChildren: true,
         inspector: {
-            text: FIELDS.text,
-            tag: FIELDS.tag,
+            content: {
+                text: FIELDS.text,
+                tag: FIELDS.tag,
+            },
+            style: {
+                display: { type: "text", label: "Display" },
+                "flex-direction": { type: "text", label: "Flex направление" },
+                gap: { type: "text", label: "Gap" },
+                padding: { type: "text", label: "Padding" },
+                "min-height": { type: "text", label: "Мин. высота" },
+                background: { type: "text", label: "Фон" },
+                border: { type: "text", label: "Граница" },
+            },
+            advanced: {
+                ...COMMON_ADVANCED,
+            },
         },
     },
     text: {
@@ -136,8 +163,25 @@ const widgets = {
         canHaveChildren: false,
         contentEditable: true,
         inspector: {
-            text: { ...FIELDS.text, default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua." },
-            tag: FIELDS.tag,
+            content: {
+                text: {
+                    ...FIELDS.text,
+                    default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+                },
+                tag: FIELDS.tag,
+            },
+            style: {
+                "font-family": { type: "text", label: "Шрифт" },
+                "font-size": { type: "text", label: "Размер шрифта" },
+                "font-weight": { type: "text", label: "Жирность" },
+                "line-height": { type: "text", label: "Межстрочный" },
+                color: { type: "text", label: "Цвет" },
+                "text-align": { type: "text", label: "Выравнивание" },
+                padding: { type: "text", label: "Padding" },
+            },
+            advanced: {
+                ...COMMON_ADVANCED,
+            },
         },
     },
     img: {
@@ -145,8 +189,21 @@ const widgets = {
         tag: "img",
         canHaveChildren: false,
         inspector: {
-            src: FIELDS.src,
-            alt: FIELDS.alt,
+            content: {
+                src: FIELDS.src,
+                alt: FIELDS.alt,
+            },
+            style: {
+                width: { type: "text", label: "Ширина" },
+                height: { type: "text", label: "Высота" },
+                "object-fit": { type: "text", label: "Object-fit" },
+                "border-radius": { type: "text", label: "Скругление" },
+                border: { type: "text", label: "Граница" },
+                opacity: { type: "text", label: "Прозрачность" },
+            },
+            advanced: {
+                ...COMMON_ADVANCED,
+            },
         },
     },
     button: {
@@ -154,8 +211,22 @@ const widgets = {
         tag: "button",
         canHaveChildren: false,
         inspector: {
-            text: FIELDS.text,
-            tag: FIELDS.tag,
+            content: {
+                text: { ...FIELDS.text, default: "Кнопка" },
+                tag: FIELDS.tag,
+            },
+            style: {
+                display: { type: "text", label: "Display" },
+                padding: { type: "text", label: "Padding" },
+                background: { type: "text", label: "Фон" },
+                color: { type: "text", label: "Цвет текста" },
+                border: { type: "text", label: "Граница" },
+                "border-radius": { type: "text", label: "Скругление" },
+                "font-size": { type: "text", label: "Размер шрифта" },
+            },
+            advanced: {
+                ...COMMON_ADVANCED,
+            },
         },
     },
 };
@@ -183,7 +254,7 @@ preview?.addEventListener("load", () => {
     if (!previewWindow)
         return;
     placeholder = doc.querySelector(".editor__placeholder") ?? null;
-    previewStyle = doc.head.querySelector('style');
+    previewStyle = doc.head.querySelector("style");
     if (!placeholder)
         return;
     page = doc.querySelector("#page");
@@ -194,13 +265,24 @@ preview?.addEventListener("load", () => {
         if (e.target.closest("[data-editor-ui]"))
             return;
         const clickedElement = e.target.closest(".element");
-        const activeElement = doc.querySelector(".active__element");
-        if (clickedElement === activeElement)
+        if (clickedElement === selectedElement)
             return;
-        if (activeElement)
-            deactivateElement(activeElement);
-        if (clickedElement)
-            activateElement(clickedElement);
+        if (selectedElement)
+            deactivateElement(selectedElement);
+        selectedElement = clickedElement;
+        if (selectedElement)
+            activateElement(selectedElement);
+    });
+    doc.addEventListener("input", (e) => {
+        if (!(e.target instanceof previewWindow.HTMLElement))
+            return;
+        const element = e.target.closest(".element[data-type='text']");
+        if (!element)
+            return;
+        const textArea = document.querySelector('.inspector__panel[data-tab="content"] textarea');
+        if (!textArea)
+            return;
+        textArea.value = element.textContent ?? "";
     });
 });
 function activateElement(element) {
@@ -211,6 +293,7 @@ function activateElement(element) {
         element.focus();
         createCaret(element);
     }
+    orchestrateInspector(element);
 }
 function deactivateElement(element) {
     element.classList.remove("active__element");
@@ -331,8 +414,7 @@ document.addEventListener("pointerup", (e) => {
     if (preview) {
         preview.style.pointerEvents = "auto";
     }
-    ;
-    const widget = document.querySelector('.not-active');
+    const widget = document.querySelector(".not-active");
     widgetShadow.classList.remove("widget__shadow", "is-active");
     widget?.classList.remove("not-active");
     widget?.classList.add("is-active");
@@ -350,19 +432,67 @@ tabs?.addEventListener("click", (e) => {
         return;
     const tabContent = document.querySelector(`.inspector__panel[data-tab="${tabId}"]`);
     tab.classList.toggle("inspector__tab--active");
-    document.querySelectorAll(".inspector__panel--active").forEach(el => {
+    document
+        .querySelectorAll(".inspector__panel--active")
+        .forEach((el) => {
         el.classList.remove("inspector__panel--active");
     });
     tabContent?.classList.toggle("inspector__panel--active");
 });
-const workspace = document.querySelector('.workspace');
-document.addEventListener('click', (e) => {
+const workspace = document.querySelector(".workspace");
+document.addEventListener("click", (e) => {
     if (!(e.target instanceof Element))
         return;
-    const closeBtn = e.target.closest('.sidebar__close');
+    const closeBtn = e.target.closest(".sidebar__close");
     if (!closeBtn)
         return;
-    workspace?.classList.toggle('is-closed');
+    workspace?.classList.toggle("is-closed");
+});
+function renderContentFields(element) {
+    const type = element.dataset.type;
+    if (!type)
+        return;
+    const panel = document.querySelector('.inspector__panel[data-tab="content"]');
+    if (!panel)
+        return;
+    panel.innerHTML = "";
+    const schema = widgets[type].inspector.content;
+    Object.entries(schema).forEach(([name, field]) => {
+        const label = document.createElement("label");
+        label.className = "inspector__label";
+        label.textContent = field.label;
+        let control;
+        if (field.type === "textarea") {
+            control = document.createElement("textarea");
+            control.className = "inspector__textarea";
+            control.value = element.textContent ?? "";
+        }
+        else {
+            control = document.createElement("input");
+            control.type = "text";
+            control.className = "inspector__input";
+            control.value = element.textContent ?? "";
+        }
+        control.dataset.field = name;
+        panel.append(label, control);
+    });
+}
+function orchestrateInspector(element) {
+    const type = element.dataset.type;
+    if (!type)
+        return;
+    renderContentFields(element);
+}
+const inspectorPanel = document.querySelector(".inspector__panel[data-tab='content']");
+inspectorPanel?.addEventListener("input", (e) => {
+    if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement))
+        return;
+    if (!selectedElement)
+        return;
+    const textArea = e.target.closest(".inspector__textarea");
+    if (!textArea)
+        return;
+    selectedElement.textContent = textArea.value;
 });
 export {};
 //# sourceMappingURL=script.js.map
