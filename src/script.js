@@ -1,5 +1,6 @@
 let page = null;
 let selectedElement = null;
+const editorClasses = new WeakMap();
 const defaultStyles = {
     container: {
         base: {
@@ -89,6 +90,7 @@ function renderNode(id, parent) {
     element.dataset.type = id;
     element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
     element.classList.add(id, `${id}__${elementId}`, "element");
+    editorClasses.set(element, element.className);
     if (id === "text") {
         element.textContent = node.inspector.content.text?.default || "Текст";
     }
@@ -125,10 +127,6 @@ const FIELDS = {
     id: { type: "text", label: "ID" },
     class: { type: "text", label: "Классы" },
 };
-const COMMON_ADVANCED = {
-    id: FIELDS.id,
-    class: FIELDS.class,
-};
 const COMMON_CONTENT_TEXT = {
     text: FIELDS.text,
     tag: FIELDS.tag,
@@ -140,6 +138,8 @@ const widgets = {
         canHaveChildren: true,
         inspector: {
             content: {
+                id: FIELDS.id,
+                class: FIELDS.class,
                 text: FIELDS.text,
                 tag: FIELDS.tag,
             },
@@ -152,9 +152,6 @@ const widgets = {
                 background: { type: "text", label: "Фон" },
                 border: { type: "text", label: "Граница" },
             },
-            advanced: {
-                ...COMMON_ADVANCED,
-            },
         },
     },
     text: {
@@ -164,6 +161,8 @@ const widgets = {
         contentEditable: true,
         inspector: {
             content: {
+                id: FIELDS.id,
+                class: FIELDS.class,
                 text: {
                     ...FIELDS.text,
                     default: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
@@ -179,9 +178,6 @@ const widgets = {
                 "text-align": { type: "text", label: "Выравнивание" },
                 padding: { type: "text", label: "Padding" },
             },
-            advanced: {
-                ...COMMON_ADVANCED,
-            },
         },
     },
     img: {
@@ -190,6 +186,8 @@ const widgets = {
         canHaveChildren: false,
         inspector: {
             content: {
+                id: FIELDS.id,
+                class: FIELDS.class,
                 src: FIELDS.src,
                 alt: FIELDS.alt,
             },
@@ -201,9 +199,6 @@ const widgets = {
                 border: { type: "text", label: "Граница" },
                 opacity: { type: "text", label: "Прозрачность" },
             },
-            advanced: {
-                ...COMMON_ADVANCED,
-            },
         },
     },
     button: {
@@ -212,6 +207,8 @@ const widgets = {
         canHaveChildren: false,
         inspector: {
             content: {
+                id: FIELDS.id,
+                class: FIELDS.class,
                 text: { ...FIELDS.text, default: "Кнопка" },
                 tag: FIELDS.tag,
             },
@@ -223,9 +220,6 @@ const widgets = {
                 border: { type: "text", label: "Граница" },
                 "border-radius": { type: "text", label: "Скругление" },
                 "font-size": { type: "text", label: "Размер шрифта" },
-            },
-            advanced: {
-                ...COMMON_ADVANCED,
             },
         },
     },
@@ -284,8 +278,43 @@ preview?.addEventListener("load", () => {
             return;
         textArea.value = element.textContent ?? "";
     });
+    doc.addEventListener("contextmenu", (e) => {
+        const target = e.target;
+        if (!(target instanceof previewWindow.HTMLElement))
+            return;
+        const element = target.closest(".element");
+        if (!element)
+            return;
+        e.preventDefault();
+        showCustomWindow(element, e.clientX, e.clientY);
+    });
 });
+function showCustomWindow(element, x, y) {
+    if (!doc)
+        return;
+    const customWindow = doc.createElement("div");
+    customWindow.classList.add("custom-context-menu");
+    customWindow.style.position = "fixed";
+    customWindow.style.left = `${x}px`;
+    customWindow.style.top = `${y}px`;
+    customWindow.style.backgroundColor = "#fff";
+    customWindow.style.border = "1px solid #ccc";
+    customWindow.style.padding = "10px";
+    customWindow.style.zIndex = "1000";
+    doc.body.appendChild(customWindow);
+    const deleteButton = doc.createElement("button");
+    deleteButton.textContent = "Удалить элемент";
+    customWindow.appendChild(deleteButton);
+    deleteButton.addEventListener("click", () => {
+        element.remove();
+        customWindow.remove();
+        if (selectedElement === element)
+            selectedElement = null;
+        checkChildren(element.parentElement);
+    });
+}
 function activateElement(element) {
+    selectedElement = element;
     element.classList.add("active__element");
     const type = element.dataset.type;
     if (type && widgets[type].contentEditable) {
@@ -296,6 +325,8 @@ function activateElement(element) {
     orchestrateInspector(element);
 }
 function deactivateElement(element) {
+    if (selectedElement === element)
+        selectedElement = null;
     element.classList.remove("active__element");
     const type = element.dataset.type;
     if (type && widgets[type].contentEditable) {
@@ -431,13 +462,17 @@ tabs?.addEventListener("click", (e) => {
     if (!tabId)
         return;
     const tabContent = document.querySelector(`.inspector__panel[data-tab="${tabId}"]`);
-    tab.classList.toggle("inspector__tab--active");
+    tabs.querySelectorAll(".inspector__tab").forEach(t => t.classList.remove("inspector__tab--active"));
+    tab.classList.add("inspector__tab--active");
     document
         .querySelectorAll(".inspector__panel--active")
         .forEach((el) => {
         el.classList.remove("inspector__panel--active");
     });
-    tabContent?.classList.toggle("inspector__panel--active");
+    tabContent?.classList.add("inspector__panel--active");
+    if (selectedElement) {
+        orchestrateInspector(selectedElement);
+    }
 });
 const workspace = document.querySelector(".workspace");
 document.addEventListener("click", (e) => {
@@ -448,15 +483,7 @@ document.addEventListener("click", (e) => {
         return;
     workspace?.classList.toggle("is-closed");
 });
-function renderContentFields(element) {
-    const type = element.dataset.type;
-    if (!type)
-        return;
-    const panel = document.querySelector('.inspector__panel[data-tab="content"]');
-    if (!panel)
-        return;
-    panel.innerHTML = "";
-    const schema = widgets[type].inspector.content;
+function renderContentFields(element, schema, panel) {
     Object.entries(schema).forEach(([name, field]) => {
         const label = document.createElement("label");
         label.className = "inspector__label";
@@ -471,17 +498,67 @@ function renderContentFields(element) {
             control = document.createElement("input");
             control.type = "text";
             control.className = "inspector__input";
-            control.value = element.textContent ?? "";
+            control.value =
+                name === "id"
+                    ? element.id
+                    : name === "class"
+                        ? element.dataset.userClasses ?? ""
+                        : element.textContent ?? "";
         }
         control.dataset.field = name;
+        if (name === "id" || name === "class") {
+            control.addEventListener("blur", () => {
+                writeContentAttribute(element, name, control.value);
+            });
+        }
         panel.append(label, control);
+    });
+}
+function writeContentAttribute(element, field, value) {
+    if (field === "id") {
+        element.id = value;
+    }
+    else if (field === "class") {
+        element.dataset.userClasses = value;
+        element.className = `${editorClasses.get(element)} ${element === selectedElement ? "active__element" : ""} ${value.replaceAll(",", " ")}`.trim();
+    }
+}
+function renderStyleFields(element, schema, panel) {
+    Object.entries(schema).forEach(([name, field]) => {
+        const label = document.createElement("label");
+        label.className = "inspector__label";
+        label.textContent = field.label;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "inspector__input";
+        input.dataset.field = name;
+        input.value = getComputedStyle(element).getPropertyValue(name).trim();
+        input.addEventListener("input", () => {
+            element.style.setProperty(name, input.value);
+        });
+        panel.append(label, input);
     });
 }
 function orchestrateInspector(element) {
     const type = element.dataset.type;
     if (!type)
         return;
-    renderContentFields(element);
+    const panel = document.querySelector('.inspector__panel--active');
+    if (!panel)
+        return;
+    panel.innerHTML = "";
+    const tab = panel.dataset.tab;
+    if (!tab)
+        return;
+    const schema = widgets[type].inspector[tab];
+    switch (tab) {
+        case "content":
+            renderContentFields(element, schema, panel);
+            break;
+        case "style":
+            renderStyleFields(element, schema, panel);
+            break;
+    }
 }
 const inspectorPanel = document.querySelector(".inspector__panel[data-tab='content']");
 inspectorPanel?.addEventListener("input", (e) => {

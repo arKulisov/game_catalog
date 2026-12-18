@@ -12,6 +12,7 @@ interface PageNode {
 }
 let page: HTMLElement | null = null;
 let selectedElement: HTMLElement | null = null;
+const editorClasses = new WeakMap<HTMLElement, string>();
 
 const defaultStyles: Record<NodeType, Partial<Record<Breakpoint, CSSProps>>> = {
   container: {
@@ -105,6 +106,7 @@ function renderNode(id: NodeType, parent: HTMLElement | null): HTMLElement {
   element.dataset.type = id;
   element.dataset.canHaveChildren = node.canHaveChildren ? "true" : "false";
   element.classList.add(id, `${id}__${elementId}`, "element");
+  editorClasses.set(element, element.className);
   if (id === "text") {
     element.textContent = node.inspector.content.text?.default || "Текст";
   }
@@ -143,7 +145,7 @@ type FieldDef = {
   default?: string;
 };
 
-type InspectorTab = "content" | "style" | "advanced";
+type InspectorTab = "content" | "style";
 
 type WidgetDef = {
   label: string;
@@ -162,11 +164,6 @@ const FIELDS = {
   class: { type: "text", label: "Классы" },
 } as const;
 
-const COMMON_ADVANCED = {
-  id: FIELDS.id,
-  class: FIELDS.class,
-};
-
 const COMMON_CONTENT_TEXT = {
   text: FIELDS.text,
   tag: FIELDS.tag,
@@ -179,6 +176,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     canHaveChildren: true,
     inspector: {
       content: {
+        id: FIELDS.id,
+        class: FIELDS.class,
         text: FIELDS.text,
         tag: FIELDS.tag,
       },
@@ -191,9 +190,6 @@ const widgets: Record<NodeType, WidgetDef> = {
         background: { type: "text", label: "Фон" },
         border: { type: "text", label: "Граница" },
       },
-      advanced: {
-        ...COMMON_ADVANCED,
-      },
     },
   },
   text: {
@@ -203,6 +199,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     contentEditable: true,
     inspector: {
       content: {
+        id: FIELDS.id,
+        class: FIELDS.class,
         text: {
           ...FIELDS.text,
           default:
@@ -219,9 +217,6 @@ const widgets: Record<NodeType, WidgetDef> = {
         "text-align": { type: "text", label: "Выравнивание" },
         padding: { type: "text", label: "Padding" },
       },
-      advanced: {
-        ...COMMON_ADVANCED,
-      },
     },
   },
   img: {
@@ -230,6 +225,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     canHaveChildren: false,
     inspector: {
       content: {
+        id: FIELDS.id,
+        class: FIELDS.class,
         src: FIELDS.src,
         alt: FIELDS.alt,
       },
@@ -241,9 +238,6 @@ const widgets: Record<NodeType, WidgetDef> = {
         border: { type: "text", label: "Граница" },
         opacity: { type: "text", label: "Прозрачность" },
       },
-      advanced: {
-        ...COMMON_ADVANCED,
-      },
     },
   },
   button: {
@@ -252,6 +246,8 @@ const widgets: Record<NodeType, WidgetDef> = {
     canHaveChildren: false,
     inspector: {
       content: {
+        id: FIELDS.id,
+        class: FIELDS.class,
         text: { ...FIELDS.text, default: "Кнопка" },
         tag: FIELDS.tag,
       },
@@ -263,9 +259,6 @@ const widgets: Record<NodeType, WidgetDef> = {
         border: { type: "text", label: "Граница" },
         "border-radius": { type: "text", label: "Скругление" },
         "font-size": { type: "text", label: "Размер шрифта" },
-      },
-      advanced: {
-        ...COMMON_ADVANCED,
       },
     },
   },
@@ -321,10 +314,47 @@ preview?.addEventListener("load", () => {
     if (!textArea) return;
     textArea.value = element.textContent ?? "";
   })
-    
+
+  doc.addEventListener("contextmenu", (e: MouseEvent) => {
+  const target = e.target;
+  if (!(target instanceof previewWindow.HTMLElement)) return;
+
+  const element = target.closest<HTMLElement>(".element");
+  if (!element) return;
+
+  e.preventDefault();
+
+  showCustomWindow(element, e.clientX, e.clientY);
+  });
 });
 
+function showCustomWindow(element: HTMLElement, x: number, y: number) {
+  if (!doc) return;
+
+  const customWindow = doc.createElement("div");
+  customWindow.classList.add("custom-context-menu");
+  customWindow.style.position = "fixed";
+  customWindow.style.left = `${x}px`;
+  customWindow.style.top = `${y}px`;
+  customWindow.style.backgroundColor = "#fff";
+  customWindow.style.border = "1px solid #ccc";
+  customWindow.style.padding = "10px";
+  customWindow.style.zIndex = "1000";
+  doc.body.appendChild(customWindow);
+
+  const deleteButton = doc.createElement("button");
+  deleteButton.textContent = "Удалить элемент";
+  customWindow.appendChild(deleteButton);
+  deleteButton.addEventListener("click", () => {
+    element!.remove();
+    customWindow.remove();
+    if (selectedElement === element) selectedElement = null;
+    checkChildren(element.parentElement);
+  });
+}
+
 function activateElement(element: HTMLElement): void {
+  selectedElement = element;
   element.classList.add("active__element");
   const type = element.dataset.type as NodeType | undefined;
   if (type && widgets[type].contentEditable) {
@@ -336,6 +366,7 @@ function activateElement(element: HTMLElement): void {
 }
 
 function deactivateElement(element: HTMLElement): void {
+  if (selectedElement === element) selectedElement = null;
   element.classList.remove("active__element");
   const type = element.dataset.type as NodeType | undefined;
   if (type && widgets[type].contentEditable) {
@@ -474,13 +505,18 @@ tabs?.addEventListener("click", (e: MouseEvent) => {
   const tabContent = document.querySelector<HTMLElement>(
     `.inspector__panel[data-tab="${tabId}"]`,
   );
-  tab.classList.toggle("inspector__tab--active");
+  tabs.querySelectorAll(".inspector__tab").forEach(t => t.classList.remove("inspector__tab--active"));
+  tab.classList.add("inspector__tab--active");
   document
     .querySelectorAll<HTMLElement>(".inspector__panel--active")
     .forEach((el) => {
       el.classList.remove("inspector__panel--active");
     });
-  tabContent?.classList.toggle("inspector__panel--active");
+  tabContent?.classList.add("inspector__panel--active");
+  if (selectedElement) {
+    orchestrateInspector(selectedElement)
+  }
+
 });
 
 const workspace = document.querySelector<HTMLElement>(".workspace");
@@ -491,17 +527,7 @@ document.addEventListener("click", (e: MouseEvent) => {
   workspace?.classList.toggle("is-closed");
 });
 
-function renderContentFields(element: HTMLElement): void {
-  const type = element.dataset.type as NodeType | undefined;
-  if (!type) return;
-
-  const panel = document.querySelector<HTMLElement>(
-    '.inspector__panel[data-tab="content"]',
-  );
-  if (!panel) return;
-  panel.innerHTML = "";
-
-  const schema = widgets[type].inspector.content;
+function renderContentFields(element: HTMLElement, schema: Record<string, FieldDef>, panel: HTMLElement): void {
 
   Object.entries(schema).forEach(([name, field]) => {
     const label = document.createElement("label");
@@ -518,18 +544,78 @@ function renderContentFields(element: HTMLElement): void {
       control = document.createElement("input");
       control.type = "text";
       control.className = "inspector__input";
-      control.value = element.textContent ?? "";
+      control.value =
+        name === "id"
+          ? element.id
+          : name === "class"
+            ? element.dataset.userClasses ?? ""
+            : element.textContent ?? "";
     }
 
     control.dataset.field = name;
+    if (name === "id" || name === "class") {
+      control.addEventListener("blur", () => {
+        writeContentAttribute(element, name, control.value);
+      });
+    }
     panel.append(label, control);
+  });
+}
+
+function writeContentAttribute(element: HTMLElement, field: string, value: string): void {
+  if (field === "id") {
+    element.id = value;
+  } else if (field === "class") {
+    element.dataset.userClasses = value;
+element.className = `${editorClasses.get(element)} ${element === selectedElement ? "active__element" : ""} ${value.replaceAll(",", " ")}`.trim();    
+  }
+}
+
+function renderStyleFields(
+  element: HTMLElement,
+  schema: Record<string, FieldDef>,
+  panel: HTMLElement,
+): void {
+  Object.entries(schema).forEach(([name, field]) => {
+    const label = document.createElement("label");
+    label.className = "inspector__label";
+    label.textContent = field.label;
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "inspector__input";
+    input.dataset.field = name;
+    input.value = getComputedStyle(element).getPropertyValue(name).trim();
+
+    input.addEventListener("input", () => {
+      element.style.setProperty(name, input.value);
+    });
+
+    panel.append(label, input);
   });
 }
 
 function orchestrateInspector(element: HTMLElement): void {
   const type = element.dataset.type as NodeType | undefined;
   if (!type) return;
-  renderContentFields(element);
+
+  const panel = document.querySelector<HTMLElement>(
+    '.inspector__panel--active',
+  );
+  if (!panel) return;
+  panel.innerHTML = "";
+
+  const tab = panel.dataset.tab as InspectorTab;
+  if (!tab) return;
+  const schema = widgets[type].inspector[tab];
+  switch (tab) {
+    case "content":
+      renderContentFields(element, schema, panel);
+      break;
+    case "style":
+      renderStyleFields(element, schema, panel);
+      break;
+  }
 }
 
 const inspectorPanel = document.querySelector<HTMLElement>(".inspector__panel[data-tab='content']");
@@ -541,3 +627,4 @@ inspectorPanel?.addEventListener("input", (e: InputEvent) => {
   if (!textArea) return;
   selectedElement.textContent = textArea.value;
 })
+
